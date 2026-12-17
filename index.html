@@ -344,9 +344,8 @@
           button.setAttribute('aria-pressed', String(button.dataset.op === chosenOperator));
         });
         count.textContent = `${numbers.length} ${numbers.length === 1 ? 'number' : 'numbers'} left`;
-        if (locked && numbers.length === 1) {
-          hubCaption.textContent = Math.abs(numbers[0].value - 7) < 1e-10 ? 'Level complete' : 'Try again';
-        } else if (chosenOperator) hubCaption.textContent = 'Choose a different number';
+        if (locked && numbers.length === 1) hubCaption.textContent = 'Level complete';
+        else if (chosenOperator) hubCaption.textContent = 'Choose a different number';
         else if (firstId !== null) hubCaption.textContent = 'Choose an operator';
         else hubCaption.textContent = 'Choose a number';
         const first = numbers.find((item) => item.id === firstId);
@@ -461,8 +460,10 @@
             locked = true;
             if (Math.abs(numbers[0].value - 7) < 1e-10) {
               updateStatus('Seven! You solved the level. Nice work!', 'win');
+              hubCaption.textContent = 'Level complete';
             } else {
               updateStatus(`You ended on ${formatNumber(numbers[0].value)}, not 7. Reset and try a different path.`, 'loss');
+              hubCaption.textContent = 'Try again';
             }
             render();
           } else {
