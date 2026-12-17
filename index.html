@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2eee5">
+  <meta name="description" content="A tiny number puzzle. Combine the numbers to make seven.">
+  <title>Seven — a tiny number puzzle</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      color: #172a3a;
+      background: #f2eee5;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      --ink: #172a3a;
+      --muted: #64737a;
+      --paper: #fffdf8;
+      --line: #dfd9cb;
+      --teal: #157b77;
+      --orange: #e78347;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 38px 18px 30px;
+      background:
+        radial-gradient(ellipse at 50% 20%, rgba(255,255,255,.82), transparent 58%),
+        #f2eee5;
+    }
+    button { font: inherit; }
+    .page { width: min(100%, 780px); margin: 0 auto; }
+    .masthead { text-align: center; margin-bottom: 26px; }
+    .eyebrow {
+      margin: 0 0 7px;
+      color: var(--teal);
+      font-size: .73rem;
+      font-weight: 800;
+      letter-spacing: .19em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(3.2rem, 11vw, 5rem);
+      font-weight: 700;
+      letter-spacing: -.065em;
+      line-height: .96;
+    }
+    .tagline { margin: 12px 0 0; color: #495c65; font-size: clamp(1rem, 3vw, 1.18rem); }
+    .game-card {
+      overflow: hidden;
+      padding: clamp(18px, 5vw, 34px);
+      border: 1px solid rgba(195, 186, 168, .7);
+      border-radius: 28px;
+      background: rgba(255, 253, 248, .9);
+      box-shadow: 0 24px 70px rgba(48, 57, 48, .09), 0 2px 6px rgba(48, 57, 48, .05);
+    }
+    .game-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .level-label, .count-label {
+      margin: 0;
+      color: var(--muted);
+      font-size: .77rem;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .count-label { letter-spacing: .06em; text-transform: none; }
+    .board-wrap { display: grid; place-items: center; padding: 17px 0 8px; }
+    .board {
+      position: relative;
+      width: min(100%, 490px);
+      aspect-ratio: 1;
+      isolation: isolate;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(21,123,119,.035) 0 31%, transparent 31.4%);
+    }
+    .orbit {
+      position: absolute;
+      inset: 7%;
+      border: 1.5px dashed #c9c4b8;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .orbit::before, .orbit::after {
+      content: "";
+      position: absolute;
+      inset: 9%;
+      border: 1px solid rgba(201,196,184,.35);
+      border-radius: 50%;
+    }
+    .orbit::after { inset: -5%; border-color: rgba(201,196,184,.2); }
+    .number-chip {
+      position: absolute;
+      z-index: 2;
+      display: grid;
+      width: clamp(54px, 13vw, 72px);
+      height: clamp(54px, 13vw, 72px);
+      place-items: center;
+      padding: 0;
+      border: 2px solid #fffdf8;
+      border-radius: 23px;
+      color: #fffdf8;
+      background: linear-gradient(145deg, #258d85, #126b6b);
+      box-shadow: 0 7px 17px rgba(18, 93, 92, .23), inset 0 1px 0 rgba(255,255,255,.2);
+      font-size: clamp(1.45rem, 5vw, 1.9rem);
+      font-weight: 800;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      transition: left .62s cubic-bezier(.2,.8,.2,1), top .62s cubic-bezier(.2,.8,.2,1), transform .22s ease, box-shadow .22s ease, opacity .28s ease;
+      touch-action: manipulation;
+    }
+    .number-chip:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 11px 22px rgba(18, 93, 92, .3); }
+    .number-chip:focus-visible, .operator:focus-visible, .reset:focus-visible { outline: 3px solid #e78347; outline-offset: 4px; }
+    .number-chip.is-selected {
+      z-index: 3;
+      border-color: #f0a36d;
+      background: linear-gradient(145deg, #ee9a5d, #d96f3d);
+      box-shadow: 0 0 0 5px rgba(231,131,71,.16), 0 9px 22px rgba(174,89,44,.3);
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+    .number-chip:disabled { cursor: default; }
+    .number-chip.is-combining {
+      z-index: 5;
+      left: 50% !important;
+      top: 50% !important;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(.55) rotate(12deg);
+      pointer-events: none;
+    }
+    .number-chip.is-result-center {
+      z-index: 4;
+      left: 50% !important;
+      top: 50% !important;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(.35);
+      pointer-events: none;
+    }
+    .number-chip.is-arriving { z-index: 4; }
+    .hub {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      width: min(75%, 292px);
+      padding: 15px 13px 14px;
+      border: 1px solid #e8e1d3;
+      border-radius: 21px;
+      background: rgba(255,253,248,.96);
+      box-shadow: 0 8px 26px rgba(49,62,54,.08);
+      text-align: center;
+      transform: translate(-50%, -50%);
+    }
+    .hub-caption {
+      min-height: 1.1em;
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .operators { display: flex; justify-content: center; gap: clamp(4px, 1.2vw, 9px); }
+    .operator {
+      display: grid;
+      width: clamp(36px, 9vw, 46px);
+      height: clamp(36px, 9vw, 46px);
+      place-items: center;
+      padding: 0;
+      border: 1px solid #dcd7ca;
+      border-radius: 13px;
+      color: var(--ink);
+      background: #f5f1e8;
+      font-size: 1.2rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+      touch-action: manipulation;
+    }
+    .operator:hover:not(:disabled) { border-color: #94c2ba; transform: translateY(-2px); }
+    .operator[aria-pressed="true"] { border-color: var(--teal); color: white; background: var(--teal); box-shadow: 0 4px 11px rgba(21,123,119,.22); }
+    .operator:disabled { cursor: default; opacity: .46; }
+    .expression { min-height: 1.2em; margin: 11px 0 0; color: var(--teal); font-size: .82rem; font-weight: 750; }
+    .status {
+      min-height: 2.8em;
+      max-width: 520px;
+      margin: 4px auto 0;
+      color: #53636a;
+      font-size: .95rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .status.is-win { color: #157b77; font-weight: 800; }
+    .status.is-loss { color: #a64e37; font-weight: 700; }
+    .footer-row { display: flex; justify-content: center; padding-top: 8px; }
+    .reset {
+      min-width: 145px;
+      padding: 11px 18px;
+      border: 1px solid #c9c2b4;
+      border-radius: 999px;
+      color: var(--ink);
+      background: transparent;
+      font-size: .9rem;
+      font-weight: 750;
+      cursor: pointer;
+      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+      touch-action: manipulation;
+    }
+    .reset:hover { border-color: var(--ink); color: #fffdf8; background: var(--ink); transform: translateY(-1px); }
+    .hint { margin: 17px 0 0; color: #829096; font-size: .76rem; text-align: center; }
+    @media (max-width: 430px) {
+      body { padding: 27px 12px 20px; }
+      .masthead { margin-bottom: 20px; }
+      .game-card { border-radius: 23px; }
+      .hub { width: 77%; padding: 12px 8px; }
+      .hub-caption { margin-bottom: 8px; font-size: .64rem; }
+      .expression { margin-top: 8px; font-size: .73rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <p class="eyebrow">A tiny number puzzle</p>
+      <h1>Seven</h1>
+      <p class="tagline">Combine the numbers to make 7</p>
+    </header>
+
+    <section class="game-card" aria-label="Seven number puzzle">
+      <div class="game-meta">
+        <p class="level-label">Level 1</p>
+        <p class="count-label" id="count" aria-live="polite">6 numbers left</p>
+      </div>
+      <div class="board-wrap">
+        <div class="board" id="board" aria-label="Number puzzle board">
+          <div class="orbit" aria-hidden="true"></div>
+          <div class="hub">
+            <p class="hub-caption" id="hubCaption">Choose an operator</p>
+            <div class="operators" role="group" aria-label="Choose an operator">
+              <button class="operator" type="button" data-op="+" aria-label="Add" aria-pressed="false" disabled>+</button>
+              <button class="operator" type="button" data-op="-" aria-label="Subtract" aria-pressed="false" disabled>−</button>
+              <button class="operator" type="button" data-op="*" aria-label="Multiply" aria-pressed="false" disabled>×</button>
+              <button class="operator" type="button" data-op="/" aria-label="Divide" aria-pressed="false" disabled>÷</button>
+              <button class="operator" type="button" data-op="^" aria-label="Raise to a power" aria-pressed="false" disabled>^</button>
+            </div>
+            <p class="expression" id="expression" aria-live="polite">Pick a number to begin</p>
+          </div>
+        </div>
+      </div>
+      <p class="status" id="status" aria-live="polite">Select a number around the circle.</p>
+      <div class="footer-row">
+        <button class="reset" id="reset" type="button">Reset level</button>
+      </div>
+    </section>
+    <p class="hint">Pick a number, choose an operator, then pick a different number.</p>
+  </main>
+
+  <script>
+    (() => {
+      const initialValues = [3, 5, 1, 4, 2, 1];
+      const board = document.getElementById('board');
+      const status = document.getElementById('status');
+      const count = document.getElementById('count');
+      const expression = document.getElementById('expression');
+      const hubCaption = document.getElementById('hubCaption');
+      const operatorButtons = [...document.querySelectorAll('.operator')];
+      const chipElements = new Map();
+      let numbers = [];
+      let nextId = 0;
+      let firstId = null;
+      let chosenOperator = null;
+      let busy = false;
+      let locked = false;
+      let animationTimer = null;
+
+      const slotPoint = (slot) => {
+        const angle = (-90 + slot * 60) * Math.PI / 180;
+        const radius = 41;
+        return {
+          left: 50 + Math.cos(angle) * radius,
+          top: 50 + Math.sin(angle) * radius
+        };
+      };
+
+      const formatNumber = (value) => {
+        const clean = Math.abs(value) < 1e-10 ? 0 : value;
+        if (Number.isInteger(clean)) return String(clean);
+        return Number(clean.toPrecision(6)).toString();
+      };
+
+      const updateStatus = (message, kind = '') => {
+        status.textContent = message;
+        status.className = `status${kind ? ` is-${kind}` : ''}`;
+      };
+
+      const chipFor = (item) => {
+        if (chipElements.has(item.id)) return chipElements.get(item.id);
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'number-chip';
+        chip.addEventListener('click', () => chooseNumber(item.id));
+        board.appendChild(chip);
+        chipElements.set(item.id, chip);
+        return chip;
+      };
+
+      const setPosition = (chip, slot) => {
+        if (slot === null) {
+          chip.style.left = '50%';
+          chip.style.top = '50%';
+          return;
+        }
+        const point = slotPoint(slot);
+        chip.style.left = `${point.left}%`;
+        chip.style.top = `${point.top}%`;
+      };
+
+      const render = () => {
+        for (const item of numbers) {
+          const chip = chipFor(item);
+          chip.textContent = formatNumber(item.value);
+          chip.setAttribute('aria-label', `Number ${formatNumber(item.value)}`);
+          chip.disabled = busy || locked;
+          chip.classList.toggle('is-selected', item.id === firstId);
+          if (item.slot !== undefined) setPosition(chip, item.slot);
+        }
+        for (const [id, chip] of chipElements) {
+          if (!numbers.some((item) => item.id === id)) {
+            chip.remove();
+            chipElements.delete(id);
+          }
+        }
+        operatorButtons.forEach((button) => {
+          button.disabled = busy || locked || firstId === null;
+          button.setAttribute('aria-pressed', String(button.dataset.op === chosenOperator));
+        });
+        count.textContent = `${numbers.length} ${numbers.length === 1 ? 'number' : 'numbers'} left`;
+        if (locked && numbers.length === 1) hubCaption.textContent = 'Level complete';
+        else if (chosenOperator) hubCaption.textContent = 'Choose a different number';
+        else if (firstId !== null) hubCaption.textContent = 'Choose an operator';
+        else hubCaption.textContent = 'Choose a number';
+        const first = numbers.find((item) => item.id === firstId);
+        expression.textContent = first
+          ? `${formatNumber(first.value)}${chosenOperator ? ` ${chosenOperator === '*' ? '×' : chosenOperator === '/' ? '÷' : chosenOperator} · · ·` : ' · · ·'}`
+          : 'Pick a number to begin';
+      };
+
+      const calculate = (a, op, b) => {
+        switch (op) {
+          case '+': return a + b;
+          case '-': return a - b;
+          case '*': return a * b;
+          case '/': return b === 0 ? null : a / b;
+          case '^': return a ** b;
+          default: return null;
+        }
+      };
+
+      const chooseNumber = (id) => {
+        if (busy || locked) return;
+        if (firstId === null) {
+          firstId = id;
+          render();
+          updateStatus('Now choose an operator in the middle.');
+          return;
+        }
+        if (id === firstId) {
+          firstId = null;
+          chosenOperator = null;
+          render();
+          updateStatus('Selection cleared. Choose a number to begin.');
+          return;
+        }
+        if (chosenOperator === null) {
+          updateStatus('Choose an operator in the middle first.');
+          return;
+        }
+        combineWith(id);
+      };
+
+      const chooseOperator = (op) => {
+        if (busy || locked) return;
+        if (firstId === null) {
+          updateStatus('Pick a number around the circle first.');
+          return;
+        }
+        chosenOperator = chosenOperator === op ? null : op;
+        render();
+        updateStatus(chosenOperator ? 'Now choose a different number.' : 'Choose an operator in the middle.');
+      };
+
+      const combineWith = (secondId) => {
+        const first = numbers.find((item) => item.id === firstId);
+        const second = numbers.find((item) => item.id === secondId);
+        if (!first || !second || first.id === second.id) return;
+        const resultValue = calculate(first.value, chosenOperator, second.value);
+        if (resultValue === null || !Number.isFinite(resultValue) || Math.abs(resultValue) > 1e9) {
+          updateStatus(chosenOperator === '/' && second.value === 0
+            ? 'You cannot divide by zero. Pick another number or operator.'
+            : 'That result is too large to use here. Try a different move.');
+          return;
+        }
+
+        busy = true;
+        const op = chosenOperator;
+        const firstText = formatNumber(first.value);
+        const secondText = formatNumber(second.value);
+        const result = { id: nextId++, value: resultValue, slot: null };
+        const selectedIds = new Set([first.id, second.id]);
+        const remaining = numbers
+          .filter((item) => !selectedIds.has(item.id))
+          .sort((a, b) => a.slot - b.slot);
+        remaining.forEach((item, index) => { item.slot = index + 1; });
+        numbers.push(result);
+
+        for (const selectedId of selectedIds) {
+          const chip = chipElements.get(selectedId);
+          if (chip) chip.classList.add('is-combining');
+        }
+        for (const item of remaining) {
+          const chip = chipElements.get(item.id);
+          if (chip) setPosition(chip, item.slot);
+        }
+        const resultChip = chipFor(result);
+        resultChip.textContent = formatNumber(result.value);
+        resultChip.setAttribute('aria-label', `New number ${formatNumber(result.value)}`);
+        resultChip.disabled = true;
+        resultChip.classList.add('is-result-center');
+        setPosition(resultChip, null);
+        firstId = null;
+        chosenOperator = null;
+        operatorButtons.forEach((button) => { button.disabled = true; button.setAttribute('aria-pressed', 'false'); });
+        expression.textContent = `${firstText} ${op === '*' ? '×' : op === '/' ? '÷' : op} ${secondText} = ${formatNumber(resultValue)}`;
+        updateStatus(`${firstText} ${op === '*' ? '×' : op === '/' ? '÷' : op} ${secondText} makes ${formatNumber(resultValue)}.`);
+
+        animationTimer = window.setTimeout(() => {
+          numbers = [...remaining, result];
+          for (const selectedId of selectedIds) {
+            const chip = chipElements.get(selectedId);
+            if (chip) chip.remove();
+            chipElements.delete(selectedId);
+          }
+          result.slot = 0;
+          resultChip.classList.remove('is-result-center');
+          resultChip.classList.add('is-arriving');
+          resultChip.disabled = true;
+          render();
+          requestAnimationFrame(() => resultChip.classList.remove('is-arriving'));
+          busy = false;
+          if (numbers.length === 1) {
+            locked = true;
+            if (Math.abs(numbers[0].value - 7) < 1e-10) {
+              updateStatus('Seven! You solved the level. Nice work!', 'win');
+              hubCaption.textContent = 'Level complete';
+            } else {
+              updateStatus(`You ended on ${formatNumber(numbers[0].value)}, not 7. Reset and try a different path.`, 'loss');
+              hubCaption.textContent = 'Try again';
+            }
+            render();
+          } else {
+            updateStatus(`${numbers.length} numbers left. Keep combining to make 7.`);
+          }
+        }, 560);
+      };
+
+      const reset = () => {
+        window.clearTimeout(animationTimer);
+        numbers = initialValues.map((value, slot) => ({ id: slot, value, slot }));
+        nextId = initialValues.length;
+        firstId = null;
+        chosenOperator = null;
+        busy = false;
+        locked = false;
+        for (const chip of chipElements.values()) chip.remove();
+        chipElements.clear();
+        expression.textContent = 'Pick a number to begin';
+        hubCaption.textContent = 'Choose a number';
+        render();
+        updateStatus('Select a number around the circle.');
+      };
+
+      operatorButtons.forEach((button) => {
+        button.addEventListener('click', () => chooseOperator(button.dataset.op));
+      });
+      document.getElementById('reset').addEventListener('click', reset);
+      reset();
+    })();
+  </script>
+</body>
+</html>
